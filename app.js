@@ -320,20 +320,25 @@ async function rentPaymentPage(user) {
 
 async function financesPage(user) {
   const data = await requireUser(user); if (!data) return;
-  const [bank, property, taxes, taxForm] = await Promise.all([
-    ensureBankAccount(user, data.profile), get(ref(db, `users/${user.uid}/property`)).then(snap => snap.val() || {}), get(ref(db, `users/${user.uid}/taxes`)).then(snap => snap.val() || { status: "unpaid", amount: 0 }), get(ref(db, `users/${user.uid}/taxForm`)).then(snap => snap.val())
+  const [bank, property, taxes] = await Promise.all([
+    ensureBankAccount(user, data.profile), get(ref(db, `users/${user.uid}/property`)).then(snap => snap.val() || {}), get(ref(db, `users/${user.uid}/taxes`)).then(snap => snap.val() || {})
   ]);
   const month = new Date().toISOString().slice(0, 7); const rentPayment = (await get(ref(db, `users/${user.uid}/rentPayments/${month}`))).val();
-  const rentCents = Math.max(0, Math.round(Number(property.rent || 0) * 100)); const taxCents = Math.max(0, Math.round(Number(taxForm?.amount ?? taxes.amount ?? 0) * 100));
+  const rentCents = Math.max(0, Math.round(Number(property.rent || 0) * 100));
+  const taxCents = Math.round((taxes.amount ?? 0) * 100);
   const spacedNumber = String(bank.cardNumber || "").replace(/(.{4})/g, "$1 ").trim(); const area = document.querySelector("#finance-details");
   area.innerHTML = `<b>Bank balance:</b> <span id="finance-balance">${h(formatJod(bank.balanceCents))}</span><br><b>Mock card:</b> ${h(spacedNumber)}<br>Cardholder: ${h(bank.cardholder)}<br>Expiry: ${h(bank.expiry)}<hr><b>Rent for ${h(month)}:</b> ${h(formatJod(rentCents))} — ${rentPayment ? "paid" : "needed"}<br>${rentPayment ? "" : '- <a href="rent-payment.html">Pay rent</a><br>'}<br><b>Taxes:</b> ${h(formatJod(taxCents))} — <span id="finance-tax-status">${h(taxes.status || "unpaid")}</span><br>- <a href="taxes.html">Open taxes</a>`;
-  if (taxes.status !== "unpaid" || !taxForm || taxForm.amount !== taxes.amount ||
-      !Number.isSafeInteger(taxCents) || taxForm.amount < 0) return;
-
   const pay = document.createElement("button");
   pay.type = "button";
-  pay.textContent = `Pay ${formatJod(taxCents)} from Platform balance`;
+  const canPay = taxes.status === "unpaid" && typeof taxes.amount === "number" &&
+    Number.isSafeInteger(taxCents) && taxCents > 0;
+  pay.textContent = canPay ? `Pay taxes (${formatJod(taxCents)})` : "Pay taxes";
+  pay.disabled = !canPay;
   area.append(document.createElement("br"), pay);
+  if (!canPay) {
+    area.append(document.createTextNode(taxes.status === "paid" ? " Already paid." : " No unpaid tax amount is due."));
+    return;
+  }
   const balance = area.querySelector("#finance-balance");
   onValue(ref(db, `users/${user.uid}/bank/balanceCents`), snapshot => {
     balance.textContent = formatJod(snapshot.val());
@@ -343,7 +348,7 @@ async function financesPage(user) {
     try {
       await recordSimulatedTaxPayment(user, taxCents);
       area.querySelector("#finance-tax-status").textContent = "paid";
-      pay.remove();
+      pay.textContent = "Pay taxes";
       setMessage(`Simulated tax payment of ${formatJod(taxCents)} completed.`);
     } catch {
       setMessage("Payment could not be completed. Check your Platform balance and refresh to see the current tax status.");
@@ -514,7 +519,14 @@ async function taxFormsPage(user) {
   if (!Object.keys(formRequests).length && !Object.keys(requests).length) area.textContent = "There are no tax form requests.";
   Object.entries(formRequests).forEach(([id, request]) => {
     const amount = Number(users[request.uid]?.taxes?.amount || 0); const box = document.createElement("div"); box.innerHTML = `<hr><b>${h(request.userName)}</b> requested a tax form for ${h(amount)}.<br>`;
-    const accept = document.createElement("button"); accept.textContent = "Accept and issue tax form"; accept.onclick = async () => { await update(ref(db), { [`users/${request.uid}/taxes`]: { amount, status: "unpaid" }, [`users/${request.uid}/taxForm`]: { amount, issuedAt: Date.now() } }); await remove(ref(db, `taxFormRequests/${id}`)); location.reload(); };
+    const accept = document.createElement("button"); accept.textContent = "Accept and issue tax form"; accept.onclick = async () => {
+      const assessment = (await get(ref(db, `users/${request.uid}/taxes`))).val();
+      await update(ref(db), {
+        [`users/${request.uid}/taxForm`]: { amount: assessment?.amount ?? 0, issuedAt: Date.now() },
+        [`taxFormRequests/${id}`]: null
+      });
+      location.reload();
+    };
     const deny = document.createElement("button"); deny.textContent = "Deny"; deny.onclick = async () => { await remove(ref(db, `taxFormRequests/${id}`)); location.reload(); };
     box.append(accept, document.createTextNode(" "), deny); area.append(box);
   });
