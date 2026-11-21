@@ -262,6 +262,14 @@ async function debitBankBalance(user, amountCents) {
   return result.committed;
 }
 
+function recordSimulatedTaxPayment(user, amountCents) {
+  return update(ref(db, `users/${user.uid}`), {
+    "bank/balanceCents": { ".sv": { increment: -amountCents } },
+    "taxes/status": "paid",
+    "taxes/paidAt": { ".sv": "timestamp" }
+  });
+}
+
 async function taxPaymentPage(user) {
   const data = await requireUser(user); if (!data) return;
   const form = (await get(ref(db, `users/${user.uid}/taxForm`))).val(); const taxes = (await get(ref(db, `users/${user.uid}/taxes`))).val() || {};
@@ -274,19 +282,15 @@ async function taxPaymentPage(user) {
   paymentForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (!mockCardMatches(bank)) return setMessage("Use the mock card details shown on your Bank page.");
-      const button = paymentForm.querySelector("button");
-      button.disabled = true;
+    const button = paymentForm.querySelector("button");
+    button.disabled = true;
     try {
-        await update(ref(db, `users/${user.uid}`), {
-          "bank/balanceCents": { ".sv": { increment: -amountCents } },
-          "taxes/status": "paid",
-          "taxes/paidAt": { ".sv": "timestamp" }
-        });
+      await recordSimulatedTaxPayment(user, amountCents);
       setMessage(`Tax payment of ${formatJod(amountCents)} was completed.`); paymentForm.hidden = true;
-      } catch {
-        setMessage("Payment could not be completed. Check your Platform balance and refresh to see the current tax status.");
-      } finally {
-        button.disabled = false;
+    } catch {
+      setMessage("Payment could not be completed. Check your Platform balance and refresh to see the current tax status.");
+    } finally {
+      button.disabled = false;
     }
   });
 }
@@ -322,7 +326,30 @@ async function financesPage(user) {
   const month = new Date().toISOString().slice(0, 7); const rentPayment = (await get(ref(db, `users/${user.uid}/rentPayments/${month}`))).val();
   const rentCents = Math.max(0, Math.round(Number(property.rent || 0) * 100)); const taxCents = Math.max(0, Math.round(Number(taxForm?.amount ?? taxes.amount ?? 0) * 100));
   const spacedNumber = String(bank.cardNumber || "").replace(/(.{4})/g, "$1 ").trim(); const area = document.querySelector("#finance-details");
-  area.innerHTML = `<b>Bank balance:</b> ${h(formatJod(bank.balanceCents))}<br><b>Mock card:</b> ${h(spacedNumber)}<br>Cardholder: ${h(bank.cardholder)}<br>Expiry: ${h(bank.expiry)}<hr><b>Rent for ${h(month)}:</b> ${h(formatJod(rentCents))} — ${rentPayment ? "paid" : "needed"}<br>${rentPayment ? "" : '- <a href="rent-payment.html">Pay rent</a><br>'}<br><b>Taxes:</b> ${h(formatJod(taxCents))} — ${h(taxes.status || "unpaid")}<br>${taxForm && taxes.status !== "paid" ? '- <a href="tax-payment.html">Pay taxes</a>' : '- <a href="taxes.html">Open taxes</a>'}`;
+  area.innerHTML = `<b>Bank balance:</b> <span id="finance-balance">${h(formatJod(bank.balanceCents))}</span><br><b>Mock card:</b> ${h(spacedNumber)}<br>Cardholder: ${h(bank.cardholder)}<br>Expiry: ${h(bank.expiry)}<hr><b>Rent for ${h(month)}:</b> ${h(formatJod(rentCents))} — ${rentPayment ? "paid" : "needed"}<br>${rentPayment ? "" : '- <a href="rent-payment.html">Pay rent</a><br>'}<br><b>Taxes:</b> ${h(formatJod(taxCents))} — <span id="finance-tax-status">${h(taxes.status || "unpaid")}</span><br>- <a href="taxes.html">Open taxes</a>`;
+  if (taxes.status !== "unpaid" || !taxForm || taxForm.amount !== taxes.amount ||
+      !Number.isSafeInteger(taxCents) || taxForm.amount < 0) return;
+
+  const pay = document.createElement("button");
+  pay.type = "button";
+  pay.textContent = `Pay ${formatJod(taxCents)} from Platform balance`;
+  area.append(document.createElement("br"), pay);
+  const balance = area.querySelector("#finance-balance");
+  onValue(ref(db, `users/${user.uid}/bank/balanceCents`), snapshot => {
+    balance.textContent = formatJod(snapshot.val());
+  });
+  pay.addEventListener("click", async () => {
+    pay.disabled = true;
+    try {
+      await recordSimulatedTaxPayment(user, taxCents);
+      area.querySelector("#finance-tax-status").textContent = "paid";
+      pay.remove();
+      setMessage(`Simulated tax payment of ${formatJod(taxCents)} completed.`);
+    } catch {
+      setMessage("Payment could not be completed. Check your Platform balance and refresh to see the current tax status.");
+      pay.disabled = false;
+    }
+  });
 }
 
 async function schoolPage(user) {
