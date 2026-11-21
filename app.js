@@ -274,13 +274,19 @@ async function taxPaymentPage(user) {
   paymentForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (!mockCardMatches(bank)) return setMessage("Use the mock card details shown on your Bank page.");
-    if (!await debitBankBalance(user, amountCents)) return setMessage("You do not have enough money to pay this tax.");
+      const button = paymentForm.querySelector("button");
+      button.disabled = true;
     try {
-      await Promise.all([set(ref(db, `users/${user.uid}/taxes/status`), "paid"), set(ref(db, `users/${user.uid}/taxes/paidAt`), Date.now())]);
+        await update(ref(db, `users/${user.uid}`), {
+          "bank/balanceCents": { ".sv": { increment: -amountCents } },
+          "taxes/status": "paid",
+          "taxes/paidAt": { ".sv": "timestamp" }
+        });
       setMessage(`Tax payment of ${formatJod(amountCents)} was completed.`); paymentForm.hidden = true;
-    } catch (error) {
-      await runTransaction(ref(db, `users/${user.uid}/bank/balanceCents`), current => Number(current || 0) + amountCents);
-      setMessage("The tax status could not be updated, so your money was returned.");
+      } catch {
+        setMessage("Payment could not be completed. Check your Platform balance and refresh to see the current tax status.");
+      } finally {
+        button.disabled = false;
     }
   });
 }

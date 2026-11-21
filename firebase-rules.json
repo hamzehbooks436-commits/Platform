@@ -9,8 +9,8 @@
         "property": { ".write": "auth != null && ((auth.uid == $uid && !data.exists()) || root.child('admins').child(auth.uid).val() == true)" },
         "taxes": {
           ".write": "auth != null && root.child('admins').child(auth.uid).val() == true",
-          "status": { ".write": "auth != null && (root.child('admins').child(auth.uid).val() == true || (auth.uid == $uid && newData.val() == 'paid'))" },
-          "paidAt": { ".write": "auth != null && (root.child('admins').child(auth.uid).val() == true || auth.uid == $uid)" }
+          "status": { ".write": "auth != null && auth.uid == $uid && data.val() == 'unpaid' && newData.val() == 'paid' && data.parent().parent().child('taxForm/amount').isNumber() && data.parent().parent().child('taxForm/amount').val() == data.parent().child('amount').val() && data.parent().child('amount').val() >= 0 && newData.parent().parent().child('bank/balanceCents').val() >= 0 && newData.parent().parent().child('bank/balanceCents').val() >= data.parent().parent().child('bank/balanceCents').val() - data.parent().child('amount').val() * 100 - 0.5 && newData.parent().parent().child('bank/balanceCents').val() <= data.parent().parent().child('bank/balanceCents').val() - data.parent().child('amount').val() * 100 + 0.5 && newData.parent().child('paidAt').val() == now" },
+          "paidAt": { ".write": "auth != null && auth.uid == $uid && data.parent().child('status').val() == 'unpaid' && newData.parent().child('status').val() == 'paid' && newData.val() == now" }
         },
         "preferences": { ".write": "auth != null && auth.uid == $uid" },
         "bank": { ".write": "auth != null && auth.uid == $uid" },
