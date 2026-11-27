@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Credits | Platform</title>
+  <link rel="stylesheet" href="credits.css">
+</head>
+<body>
+  <main>
+    <nav><a href="home.html">Platform home</a><a href="admin-credits.html" id="manage" hidden>Manage Credits</a></nav>
+    <header>
+      <h1>Credits</h1>
+      <div class="balance"><span>Available balance</span><strong id="balance">Loading…</strong></div>
+    </header>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <div id="content" hidden>
+      <section><h2>Shop</h2><div id="shop" class="cards"></div></section>
+      <section><h2>My rewards</h2><div id="rewards" class="cards"></div></section>
+      <section><h2>Purchase history</h2><div id="purchases" class="rows"></div></section>
+      <section><h2>Credit activity</h2><div id="activity" class="rows"></div></section>
+    </div>
+    <dialog id="reward-dialog" aria-labelledby="reward-title">
+      <h2 id="reward-title"></h2>
+      <p id="reward-text"></p>
+      <p><a id="reward-link" target="_blank" rel="noopener noreferrer" hidden>Open material</a></p>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+  </main>
+  <script type="module" src="credits.js"></script>
+</body>
+</html>

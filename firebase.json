@@ -20,6 +20,12 @@
     "public": ".",
     "ignore": [
       "firebase.json",
+      "firebase-rules.json",
+      "**/*.log",
+      "FIREBASE_SETUP.md",
+      "index.js",
+      "package*.json",
+      "functions/**",
       "**/.*",
       "**/node_modules/**"
     ]

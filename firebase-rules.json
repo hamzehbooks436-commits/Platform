@@ -44,6 +44,89 @@
     "bankTransfers": { "$recipientUid": { "$transferId": {
       ".read": "auth != null && (auth.uid == $recipientUid || data.child('senderUid').val() == auth.uid || root.child('admins').child(auth.uid).val() == true)",
       ".write": "auth != null && ((!data.exists() && auth.uid == newData.child('senderUid').val() && newData.child('recipientUid').val() == $recipientUid && newData.child('amountCents').isNumber() && newData.child('amountCents').val() > 0 && newData.child('status').val() == 'pending') || (data.exists() && auth.uid == $recipientUid && data.child('status').val() == 'pending' && newData.child('status').val() == 'received' && newData.child('senderUid').val() == data.child('senderUid').val() && newData.child('recipientUid').val() == data.child('recipientUid').val() && newData.child('amountCents').val() == data.child('amountCents').val()))"
-    } } }
+    } } },
+    "credits": {
+      "catalog": {
+        ".read": "auth != null"
+      },
+      "rewards": {
+        "$item": {
+          ".read": "auth != null && root.child('credits/accounts').child(auth.uid).child('counts').child($item).val() > 0"
+        }
+      },
+      "checkout": {
+        ".write": "auth != null && newData.child('uid').val() == auth.uid && newData.child('id').val() != data.child('id').val()",
+        ".validate": "auth != null && newData.child('uid').val() == auth.uid && newData.child('id').isString() && newData.child('id').val().matches(/^[A-Za-z0-9_-]{20}$/) && newData.child('itemId').isString() && newData.child('itemId').val().matches(/^[A-Za-z0-9_-]{20}$/) && root.child('credits').child('catalog').child(newData.child('itemId').val()).child('active').val() == true && (root.child('credits').child('catalog').child(newData.child('itemId').val()).child('startsAt').val() == 0 || root.child('credits').child('catalog').child(newData.child('itemId').val()).child('startsAt').val() <= now) && (root.child('credits').child('catalog').child(newData.child('itemId').val()).child('endsAt').val() == 0 || root.child('credits').child('catalog').child(newData.child('itemId').val()).child('endsAt').val() > now) && root.child('credits').child('catalog').child(newData.child('itemId').val()).child('price').isNumber() && root.child('credits').child('catalog').child(newData.child('itemId').val()).child('price').val() > 0 && root.child('credits').child('accounts').child(auth.uid).child('balance').isNumber() && root.child('credits').child('accounts').child(auth.uid).child('balance').val() >= root.child('credits').child('catalog').child(newData.child('itemId').val()).child('price').val() && newData.parent().child('accounts').child(auth.uid).child('balance').val() == root.child('credits').child('accounts').child(auth.uid).child('balance').val() - root.child('credits').child('catalog').child(newData.child('itemId').val()).child('price').val() && newData.parent().child('accounts').child(auth.uid).child('counts').child(newData.child('itemId').val()).val() == (root.child('credits').child('accounts').child(auth.uid).child('counts').child(newData.child('itemId').val()).exists() ? root.child('credits').child('accounts').child(auth.uid).child('counts').child(newData.child('itemId').val()).val() : 0) + 1 && (root.child('credits').child('catalog').child(newData.child('itemId').val()).child('limit').val() == 0 || (root.child('credits').child('accounts').child(auth.uid).child('counts').child(newData.child('itemId').val()).exists() ? root.child('credits').child('accounts').child(auth.uid).child('counts').child(newData.child('itemId').val()).val() : 0) < root.child('credits').child('catalog').child(newData.child('itemId').val()).child('limit').val()) && newData.parent().child('sold').child(newData.child('itemId').val()).val() == (root.child('credits').child('sold').child(newData.child('itemId').val()).exists() ? root.child('credits').child('sold').child(newData.child('itemId').val()).val() : 0) + 1 && (root.child('credits').child('catalog').child(newData.child('itemId').val()).child('stock').val() == 0 || (root.child('credits').child('sold').child(newData.child('itemId').val()).exists() ? root.child('credits').child('sold').child(newData.child('itemId').val()).val() : 0) < root.child('credits').child('catalog').child(newData.child('itemId').val()).child('stock').val()) && !root.child('credits').child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).exists() && newData.parent().child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).child('itemId').val() == newData.child('itemId').val() && newData.parent().child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).child('title').val() == root.child('credits').child('catalog').child(newData.child('itemId').val()).child('title').val() && newData.parent().child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).child('price').val() == root.child('credits').child('catalog').child(newData.child('itemId').val()).child('price').val() && newData.parent().child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).child('type').val() == root.child('credits').child('catalog').child(newData.child('itemId').val()).child('type').val() && newData.parent().child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).child('status').val() == (root.child('credits').child('catalog').child(newData.child('itemId').val()).child('type').val() == 'manual' ? 'pending' : 'fulfilled') && newData.parent().child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).child('at').val() == now && !newData.parent().child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).child('fulfilledAt').exists() && !newData.parent().child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).child('refundedAt').exists() && !newData.parent().child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).child('note').exists() && !newData.parent().child('accounts').child(auth.uid).child('purchases').child(newData.child('id').val()).child('refundNote').exists()",
+        "uid": {
+          ".validate": "newData.isString()"
+        },
+        "id": {
+          ".validate": "newData.isString()"
+        },
+        "itemId": {
+          ".validate": "newData.isString()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "sold": {
+        ".read": "auth != null",
+        "$item": {
+          ".write": "auth != null && newData.parent().parent().child('checkout').child('uid').val() == auth.uid && newData.parent().parent().child('checkout').child('id').isString() && newData.parent().parent().child('checkout').child('id').val().matches(/^[A-Za-z0-9_-]{20}$/) && newData.parent().parent().child('checkout').child('id').val() != root.child('credits').child('checkout/id').val() && !root.child('credits').child('accounts').child(auth.uid).child('purchases').child(newData.parent().parent().child('checkout').child('id').val()).exists() && newData.parent().parent().child('checkout').child('itemId').val() == $item"
+        }
+      },
+      "accounts": {
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid",
+          "balance": {
+            ".write": "auth != null && newData.parent().parent().parent().child('checkout').child('uid').val() == auth.uid && newData.parent().parent().parent().child('checkout').child('id').isString() && newData.parent().parent().parent().child('checkout').child('id').val().matches(/^[A-Za-z0-9_-]{20}$/) && newData.parent().parent().parent().child('checkout').child('id').val() != root.child('credits').child('checkout/id').val() && !root.child('credits').child('accounts').child(auth.uid).child('purchases').child(newData.parent().parent().parent().child('checkout').child('id').val()).exists() && $uid == auth.uid"
+          },
+          "counts": {
+            "$item": {
+              ".write": "auth != null && newData.parent().parent().parent().parent().child('checkout').child('uid').val() == auth.uid && newData.parent().parent().parent().parent().child('checkout').child('id').isString() && newData.parent().parent().parent().parent().child('checkout').child('id').val().matches(/^[A-Za-z0-9_-]{20}$/) && newData.parent().parent().parent().parent().child('checkout').child('id').val() != root.child('credits').child('checkout/id').val() && !root.child('credits').child('accounts').child(auth.uid).child('purchases').child(newData.parent().parent().parent().parent().child('checkout').child('id').val()).exists() && newData.parent().parent().parent().parent().child('checkout').child('itemId').val() == $item && $uid == auth.uid"
+            }
+          },
+          "purchases": {
+            "$id": {
+              ".write": "auth != null && newData.parent().parent().parent().parent().child('checkout').child('uid').val() == auth.uid && newData.parent().parent().parent().parent().child('checkout').child('id').isString() && newData.parent().parent().parent().parent().child('checkout').child('id').val().matches(/^[A-Za-z0-9_-]{20}$/) && newData.parent().parent().parent().parent().child('checkout').child('id').val() != root.child('credits').child('checkout/id').val() && !root.child('credits').child('accounts').child(auth.uid).child('purchases').child(newData.parent().parent().parent().parent().child('checkout').child('id').val()).exists() && newData.parent().parent().parent().parent().child('checkout').child('id').val() == $id && $uid == auth.uid",
+              "itemId": {
+                ".validate": "newData.isString()"
+              },
+              "title": {
+                ".validate": "newData.isString()"
+              },
+              "type": {
+                ".validate": "newData.isString()"
+              },
+              "status": {
+                ".validate": "newData.isString()"
+              },
+              "note": {
+                ".validate": "newData.isString()"
+              },
+              "refundNote": {
+                ".validate": "newData.isString()"
+              },
+              "price": {
+                ".validate": "newData.isNumber()"
+              },
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "fulfilledAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "refundedAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

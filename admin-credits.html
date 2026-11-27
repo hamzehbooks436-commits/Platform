@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage Credits | Platform</title>
+  <link rel="stylesheet" href="credits.css">
+</head>
+<body>
+  <main>
+    <nav><a href="admin.html">Administrator home</a><a href="credits.html">View shop</a></nav>
+    <header><h1>Manage Credits</h1></header>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <div id="content" hidden>
+      <section>
+        <h2>Account balances</h2>
+        <form id="adjust" class="panel">
+          <label>Find accounts<input id="account-search" type="search" placeholder="Username or name"></label>
+          <div id="accounts" role="group" aria-label="Accounts" class="account-list"></div>
+          <p id="selected" class="muted" aria-live="polite"></p>
+          <div class="fields">
+            <label>Action<select name="action"><option value="grant">Grant credits</option><option value="deduct">Deduct credits</option></select></label>
+            <label>Credits per selected account<input type="number" name="amount" required min="1" max="1000000000"></label>
+          </div>
+          <label>Reason<input name="reason" required maxlength="180" placeholder="Completed the chemistry challenge"></label>
+          <button>Apply to selected accounts</button>
+        </form>
+      </section>
+      <section>
+        <h2>Shop items</h2>
+        <div id="items" class="rows"></div>
+        <h3 id="editor-heading">Add an item</h3>
+        <form id="editor" class="panel">
+          <label>Item name<input name="title" required maxlength="80"></label>
+          <label>Description<textarea name="description" rows="2" maxlength="400"></textarea></label>
+          <div class="fields">
+            <label>Reward type<select name="type">
+              <option value="badge">Profile badge</option>
+              <option value="background">Account background</option>
+              <option value="revision">Revision material</option>
+              <option value="manual">Admin fulfillment</option>
+            </select></label>
+            <label>Price in credits<input type="number" name="price" required min="1" max="1000000000"></label>
+            <label>Total stock<input type="number" name="stock" min="1" max="1000000000" placeholder="Unlimited"></label>
+            <label>Limit per account<input type="number" name="limit" min="1" max="1000000000" placeholder="Unlimited"></label>
+            <label>Starts (Amman, UTC+3)<input type="datetime-local" name="startsAt"></label>
+            <label>Ends (Amman, UTC+3)<input type="datetime-local" name="endsAt"></label>
+          </div>
+          <div id="background-fields" class="fields" hidden>
+            <label>Gradient start<input name="colorStart" type="color" value="#fff1d6"></label>
+            <label>Gradient end<input name="colorEnd" type="color" value="#e0efff"></label>
+          </div>
+          <div id="revision-fields" class="fields" hidden>
+            <label>Private material<textarea name="material" rows="4" maxlength="4000"></textarea></label>
+            <label>Material link<input name="url" type="url" maxlength="1000" placeholder="https://"></label>
+          </div>
+          <label class="check"><input name="active" type="checkbox" checked> Listed in the shop</label>
+          <div class="actions"><button>Save item</button><button id="cancel-edit" type="button" hidden>Cancel edit</button></div>
+        </form>
+      </section>
+      <section>
+        <h2>Purchases</h2>
+        <label class="filter">Status<select id="purchase-filter">
+          <option value="all">All purchases</option>
+          <option value="pending">Awaiting fulfillment</option>
+          <option value="fulfilled">Fulfilled</option>
+          <option value="refunded">Refunded</option>
+        </select></label>
+        <div id="orders" class="rows"></div>
+      </section>
+      <section><h2>Admin credit activity</h2><div id="adjustments" class="rows"></div></section>
+    </div>
+    <dialog id="order-dialog" aria-labelledby="order-title">
+      <form id="order-form">
+        <h2 id="order-title"></h2>
+        <p id="order-summary"></p>
+        <label>Note to buyer<textarea name="note" maxlength="400" rows="3"></textarea></label>
+        <div class="actions"><button id="order-submit">Save</button><button id="order-cancel" type="button">Cancel</button></div>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="admin-credits.js"></script>
+</body>
+</html>

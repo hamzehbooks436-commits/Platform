@@ -52,3 +52,23 @@ Only the UID placed in `admins` receives the administrator pages.
 In Firebase Console go to **Authentication > Settings > Authorized domains**. Add your GitHub Pages domain, for example `YOUR-USERNAME.github.io`.
 
 Keep the administrator's Firebase credentials private. The setup above assigns that account's UID to the database `admins` list.
+
+## Credits shop
+
+Open **Credits** from the user home or **Manage Credits** from the administrator home.
+Admins can select one or more accounts, grant or deduct credits with a reason, and
+create or hide shop items. Leave stock or per-account limit blank for unlimited
+availability. Sale times entered in the editor use Amman time (UTC+3).
+
+Each checkout writes the balance, stock, per-account count, and receipt together
+under `credits`. Realtime Database rules enforce the published price and sale
+conditions. Admin changes use a transaction on the same subtree. Refunds return
+the original price, restore availability, and remove access to the reward once
+the account has no remaining purchases of that item.
+
+The Platform repository deploys its pages from `main`. Deploy the matching database
+rules and Firebase Hosting release with:
+
+```sh
+firebase deploy --only database,hosting --project platform-5180c
+```

@@ -73,7 +73,17 @@ async function ensureBankAccount(user, profile) {
 }
 
 async function applyAccountTheme(user) {
-  const backgroundColor = validColour((await get(ref(db, `users/${user.uid}/preferences/backgroundColor`))).val());
+  const preferences = (await get(ref(db, `users/${user.uid}/preferences`))).val();
+  const backgroundColor = validColour(preferences?.backgroundColor);
+  const itemId = preferences?.creditBackground || "";
+  if (/^[A-Za-z0-9_-]{20}$/.test(itemId)) {
+    const reward = await get(ref(db, `credits/rewards/${itemId}`)).then(snap => snap.val()).catch(() => null);
+    if (reward?.colorStart && reward.colorEnd) {
+      const tint = color => `color-mix(in srgb, ${validColour(color)} 33%, white)`;
+      document.body.style.backgroundImage = `linear-gradient(135deg, ${tint(reward.colorStart)}, ${tint(reward.colorEnd)})`;
+      document.body.style.backgroundAttachment = "fixed";
+    }
+  }
   document.body.style.backgroundColor = backgroundColor;
   document.body.dataset.accountBackground = backgroundColor;
   return backgroundColor;
@@ -142,13 +152,27 @@ async function homePage(user) {
   else document.querySelector("#school-page-link").href = "school.html";
   if (data.admin) document.querySelector("#admin-link").innerHTML = '- <a href="admin.html">Administrator home</a>';
   const color = document.body.dataset.accountBackground || await applyAccountTheme(user);
+  const badges = document.querySelector("#credit-badges");
+  if (badges) {
+    get(ref(db, `credits/accounts/${user.uid}/purchases`)).then(snapshot => {
+      const titles = Object.values(snapshot.val() || {})
+        .filter(item => item.type === "badge" && item.status === "fulfilled")
+        .map(item => item.title);
+      badges.textContent = [...new Set(titles)].join(" · ");
+      badges.hidden = !titles.length;
+    }).catch(() => {});
+  }
   const colourInput = document.querySelector("#background-color");
   colourInput.value = color;
-  colourInput.addEventListener("input", () => { document.body.style.backgroundColor = colourInput.value; });
+  colourInput.addEventListener("input", () => {
+    document.body.style.backgroundImage = "";
+    document.body.style.backgroundColor = colourInput.value;
+  });
   document.querySelector("#background-form").addEventListener("submit", async event => {
     event.preventDefault(); const backgroundColor = colourInput.value;
     try {
-      await set(ref(db, `users/${user.uid}/preferences/backgroundColor`), backgroundColor);
+      await update(ref(db, `users/${user.uid}/preferences`), { backgroundColor, creditBackground: null });
+      document.body.style.backgroundImage = "";
       document.body.style.backgroundColor = backgroundColor; setMessage("Your background colour was saved for all of your pages.");
     } catch { setMessage("Could not save the colour. Please try again."); }
   });
