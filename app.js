@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
-import { getDatabase, ref, get, set, update, push, remove, runTransaction, onValue } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-database.js";
+import { getDatabase, ref, get, set, update, push, remove, runTransaction, onValue, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const page = document.body.dataset.page;
@@ -192,29 +192,50 @@ async function bankPage(user) {
   catch (error) { return setMessage(error.message); }
   const details = document.querySelector("#bank-details");
   const spacedNumber = String(bank.cardNumber || "").replace(/(.{4})/g, "$1 ").trim();
-  details.innerHTML = `<b>Balance:</b> ${h(formatJod(bank.balanceCents))}<br><br><b>Mock Platform card</b><br>Cardholder: ${h(bank.cardholder)}<br>Card number: ${h(spacedNumber)}<br>Expiry: ${h(bank.expiry)}<br>Security code: ${h(bank.securityCode)}`;
+  details.innerHTML = `<b>Balance:</b> <span id="bank-balance">${h(formatJod(bank.balanceCents))}</span><br><br><b>Mock Platform card</b><br>Cardholder: ${h(bank.cardholder)}<br>Card number: ${h(spacedNumber)}<br>Expiry: ${h(bank.expiry)}<br>Security code: ${h(bank.securityCode)}`;
 
+  onValue(ref(db, `users/${user.uid}/bank/balanceCents`), snapshot => {
+    document.querySelector("#bank-balance").textContent = formatJod(snapshot.val());
+  });
   const accounts = (await get(ref(db, "bankAccounts"))).val() || {};
   const recipient = document.querySelector("#bank-recipient");
   recipient.innerHTML = `<option value="">Choose a user</option>${Object.entries(accounts).filter(([uid]) => uid !== user.uid).map(([uid, account]) => `<option value="${h(uid)}">${h(account.username || "User")}</option>`).join("")}`;
   if (recipient.options.length === 1) recipient.insertAdjacentHTML("afterend", "<br><small>Other users appear here after they open their Bank page once.</small>");
 
-  document.querySelector("#send-money-form").addEventListener("submit", async event => {
+  const sendForm = document.querySelector("#send-money-form");
+  const sendButton = sendForm.querySelector("button");
+  sendForm.addEventListener("submit", async event => {
     event.preventDefault();
+    if (sendButton.disabled) return;
     const recipientUid = recipient.value;
     const amountCents = Math.round(Number(document.querySelector("#bank-amount").value) * 100);
-    if (!recipientUid || !Number.isSafeInteger(amountCents) || amountCents <= 0) return setMessage("Choose a user and enter a valid amount.");
-    const debit = await runTransaction(ref(db, `users/${user.uid}/bank/balanceCents`), current => {
-      const balance = Number(current || 0); return balance >= amountCents ? balance - amountCents : undefined;
-    });
-    if (!debit.committed) return setMessage("You do not have enough money for that transfer.");
-    const transferId = push(ref(db, `bankTransfers/${recipientUid}`)).key;
+    if (!Object.hasOwn(accounts, recipientUid) || recipientUid === user.uid || !Number.isSafeInteger(amountCents) || amountCents <= 0) {
+      return setMessage("Choose a user and enter a valid amount.");
+    }
+    sendButton.disabled = true;
     try {
-      await set(ref(db, `bankTransfers/${recipientUid}/${transferId}`), { senderUid: user.uid, senderName: data.profile?.username || data.profile?.name || "User", recipientUid, amountCents, status: "pending", createdAt: Date.now() });
-      setMessage(`${formatJod(amountCents)} was sent.`); event.target.reset(); location.reload();
-    } catch (error) {
-      await runTransaction(ref(db, `users/${user.uid}/bank/balanceCents`), current => Number(current || 0) + amountCents);
-      setMessage("The transfer could not be sent, so your money was returned.");
+      const transfer = push(ref(db, `bankTransfers/${recipientUid}`));
+      await update(ref(db), {
+        [`users/${user.uid}/bank/balanceCents`]: increment(-amountCents),
+        [`bankTransfers/${recipientUid}/${transfer.key}`]: {
+          senderUid: user.uid,
+          senderName: data.profile?.username || data.profile?.name || "User",
+          recipientUid,
+          amountCents,
+          status: "pending",
+          createdAt: serverTimestamp()
+        }
+      });
+      setMessage(`${formatJod(amountCents)} was sent.`);
+      sendForm.reset();
+    } catch {
+      if (await hasInsufficientBankBalance(user, amountCents)) {
+        setMessage("You do not have enough money for that transfer.");
+      } else {
+        setMessage("The transfer could not be sent. Please try again.");
+      }
+    } finally {
+      sendButton.disabled = false;
     }
   });
 
@@ -223,11 +244,24 @@ async function bankPage(user) {
   if (!pending.length) area.textContent = "There is no money waiting for you.";
   pending.forEach(([id, transfer]) => {
     const row = document.createElement("div"); row.innerHTML = `<hr><b>${h(transfer.senderName || "User")}</b> sent you ${h(formatJod(transfer.amountCents))}. `;
-    const receive = document.createElement("button"); receive.textContent = "Receive money"; receive.onclick = async () => {
-      const claim = await runTransaction(ref(db, `bankTransfers/${user.uid}/${id}`), current => current?.status === "pending" ? { ...current, status: "received", receivedAt: Date.now() } : undefined);
-      if (!claim.committed) return setMessage("This transfer has already been received.");
-      await runTransaction(ref(db, `users/${user.uid}/bank/balanceCents`), current => Number(current || 0) + Number(transfer.amountCents || 0));
-      setMessage(`${formatJod(transfer.amountCents)} was added to your balance.`); location.reload();
+    const receive = document.createElement("button");
+    receive.textContent = "Receive money";
+    receive.onclick = async () => {
+      receive.disabled = true;
+      const transferPath = `bankTransfers/${user.uid}/${id}`;
+      try {
+        await update(ref(db), {
+          [`${transferPath}/status`]: "received",
+          [`${transferPath}/receivedAt`]: serverTimestamp(),
+          [`users/${user.uid}/bank/balanceCents`]: increment(transfer.amountCents)
+        });
+        setMessage(`${formatJod(transfer.amountCents)} was added to your balance.`);
+        row.remove();
+        if (!area.childElementCount) area.textContent = "There is no money waiting for you.";
+      } catch {
+        setMessage("This transfer could not be received. Refresh the page to check its status.");
+        receive.disabled = false;
+      }
     };
     row.append(receive); area.append(row);
   });
@@ -279,11 +313,10 @@ function mockCardMatches(bank) {
   return number === String(bank.cardNumber) && expiry === String(bank.expiry) && code === String(bank.securityCode);
 }
 
-async function debitBankBalance(user, amountCents) {
-  const result = await runTransaction(ref(db, `users/${user.uid}/bank/balanceCents`), current => {
-    const balance = Number(current || 0); return balance >= amountCents ? balance - amountCents : undefined;
-  });
-  return result.committed;
+async function hasInsufficientBankBalance(user, amountCents) {
+  const snapshot = await get(ref(db, `users/${user.uid}/bank/balanceCents`)).catch(() => null);
+  const balance = snapshot?.val();
+  return Number.isSafeInteger(balance) && balance < amountCents;
 }
 
 function recordSimulatedTaxPayment(user, amountCents) {
@@ -326,18 +359,37 @@ async function rentPaymentPage(user) {
   const details = document.querySelector("#rent-payment-details");
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0) { details.textContent = "Set a valid monthly rent in your property details first."; return; }
   if (priorPayment) { details.innerHTML = `<b>${h(month)}</b> rent of ${h(formatJod(priorPayment.amountCents))} has already been paid.`; return; }
-  const bank = await ensureBankAccount(user, data.profile); details.innerHTML = `<b>${h(month)}</b> rent: ${h(formatJod(amountCents))}<br><b>Available balance:</b> ${h(formatJod(bank.balanceCents))}`;
+  const bank = await ensureBankAccount(user, data.profile); details.innerHTML = `<b>${h(month)}</b> rent: ${h(formatJod(amountCents))}<br><b>Available balance:</b> <span id="rent-bank-balance">${h(formatJod(bank.balanceCents))}</span>`;
+  onValue(ref(db, `users/${user.uid}/bank/balanceCents`), snapshot => {
+    document.querySelector("#rent-bank-balance").textContent = formatJod(snapshot.val());
+  });
   const paymentForm = document.querySelector("#rent-card-form"); paymentForm.hidden = false;
+  const button = paymentForm.querySelector("button");
+  const paymentPath = `rentPayments/${month}`;
   paymentForm.addEventListener("submit", async event => {
     event.preventDefault();
+    if (button.disabled || paymentForm.hidden) return;
     if (!mockCardMatches(bank)) return setMessage("Use the mock card details shown on your Bank page.");
-    if (!await debitBankBalance(user, amountCents)) return setMessage("You do not have enough money to pay this rent.");
+    button.disabled = true;
     try {
-      await set(ref(db, `users/${user.uid}/rentPayments/${month}`), { amountCents, paidAt: Date.now() });
-      setMessage(`Rent payment of ${formatJod(amountCents)} was completed.`); paymentForm.hidden = true;
-    } catch (error) {
-      await runTransaction(ref(db, `users/${user.uid}/bank/balanceCents`), current => Number(current || 0) + amountCents);
-      setMessage("The rent payment could not be saved, so your money was returned.");
+      await update(ref(db, `users/${user.uid}`), {
+        "bank/balanceCents": increment(-amountCents),
+        [paymentPath]: { amountCents, paidAt: serverTimestamp() }
+      });
+      setMessage(`Rent payment of ${formatJod(amountCents)} was completed.`);
+      paymentForm.hidden = true;
+    } catch {
+      const payment = await get(ref(db, `users/${user.uid}/${paymentPath}`)).catch(() => null);
+      if (payment?.exists()) {
+        setMessage("This month's rent has already been paid.");
+        paymentForm.hidden = true;
+      } else if (await hasInsufficientBankBalance(user, amountCents)) {
+        setMessage("You do not have enough money to pay this rent.");
+      } else {
+        setMessage("The rent payment could not be completed. Refresh the page and try again.");
+      }
+    } finally {
+      button.disabled = false;
     }
   });
 }

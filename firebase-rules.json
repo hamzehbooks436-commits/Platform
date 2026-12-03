@@ -13,8 +13,16 @@
           "paidAt": { ".write": "auth != null && auth.uid == $uid && data.parent().child('status').val() == 'unpaid' && newData.parent().child('status').val() == 'paid' && newData.val() == now" }
         },
         "preferences": { ".write": "auth != null && auth.uid == $uid" },
-        "bank": { ".write": "auth != null && auth.uid == $uid" },
-        "rentPayments": { ".write": "auth != null && auth.uid == $uid" },
+        "bank": {
+          ".write": "auth != null && auth.uid == $uid",
+          "balanceCents": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9007199254740991 && newData.val() % 1 == 0" }
+        },
+        "rentPayments": {
+          "$month": {
+            ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists()",
+            ".validate": "$month.matches(/^[0-9]{4}-(0[1-9]|1[0-2])$/) && newData.child('amountCents').isNumber() && newData.child('amountCents').val() > 0 && newData.child('paidAt').val() == now && root.child('users').child($uid).child('property/rent').isNumber() && newData.child('amountCents').val() > root.child('users').child($uid).child('property/rent').val() * 100 - 0.5 && newData.child('amountCents').val() <= root.child('users').child($uid).child('property/rent').val() * 100 + 0.5 && newData.parent().parent().child('bank/balanceCents').val() == root.child('users').child($uid).child('bank/balanceCents').val() - newData.child('amountCents').val()"
+          }
+        },
         "school": {
           "registeredAt": { ".write": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).val() == true)" },
           "subjects": { ".write": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).val() == true)" },
@@ -41,10 +49,15 @@
     "announcements": { ".read": "auth != null", ".write": "auth != null && root.child('admins').child(auth.uid).val() == true" },
     "bankCardNumbers": { "$number": { ".read": "auth != null", ".write": "auth != null && !data.exists() && newData.val() == auth.uid" } },
     "bankAccounts": { ".read": "auth != null", "$uid": { ".write": "auth != null && auth.uid == $uid" } },
-    "bankTransfers": { "$recipientUid": { "$transferId": {
-      ".read": "auth != null && (auth.uid == $recipientUid || data.child('senderUid').val() == auth.uid || root.child('admins').child(auth.uid).val() == true)",
-      ".write": "auth != null && ((!data.exists() && auth.uid == newData.child('senderUid').val() && newData.child('recipientUid').val() == $recipientUid && newData.child('amountCents').isNumber() && newData.child('amountCents').val() > 0 && newData.child('status').val() == 'pending') || (data.exists() && auth.uid == $recipientUid && data.child('status').val() == 'pending' && newData.child('status').val() == 'received' && newData.child('senderUid').val() == data.child('senderUid').val() && newData.child('recipientUid').val() == data.child('recipientUid').val() && newData.child('amountCents').val() == data.child('amountCents').val()))"
-    } } },
+    "bankTransfers": {
+      "$recipientUid": {
+        ".read": "auth != null && auth.uid == $recipientUid",
+        "$transferId": {
+          ".read": "auth != null && (auth.uid == $recipientUid || data.child('senderUid').val() == auth.uid || root.child('admins').child(auth.uid).val() == true)",
+          ".write": "auth != null && ((!data.exists() && auth.uid == newData.child('senderUid').val() && newData.child('recipientUid').val() == $recipientUid && newData.child('amountCents').isNumber() && newData.child('amountCents').val() > 0 && newData.child('status').val() == 'pending') || (data.exists() && auth.uid == $recipientUid && data.child('status').val() == 'pending' && newData.child('status').val() == 'received' && newData.child('senderUid').val() == data.child('senderUid').val() && newData.child('recipientUid').val() == data.child('recipientUid').val() && newData.child('amountCents').val() == data.child('amountCents').val()))"
+        }
+      }
+    },
     "credits": {
       "catalog": {
         ".read": "auth != null"
