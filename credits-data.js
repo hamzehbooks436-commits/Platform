@@ -68,13 +68,13 @@ export function start(setup, adminOnly = false) {
   });
 }
 
-export async function busy(button, task) {
+export async function busy(button, task, report = notice) {
   if (button.disabled) return;
   button.disabled = true;
   try {
     await task();
   } catch (error) {
-    notice(error.message || "The change could not be saved. Try again.");
+    report(error.message || "The change could not be saved. Try again.");
   } finally {
     button.disabled = false;
   }

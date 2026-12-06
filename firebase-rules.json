@@ -59,6 +59,27 @@
       }
     },
     "credits": {
+      "achievements": {
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid",
+          "level": {
+            ".validate": "newData.hasChildren(['number', 'at'])",
+            "number": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 16 && newData.val() % 1 == 0" },
+            "at": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now" },
+            "note": { ".validate": "newData.isString() && newData.val().length <= 180" },
+            "$other": { ".validate": false }
+          },
+          "trophies": {
+            "$id": {
+              ".validate": "$id.matches(/^(bookworm|young-author|storyteller|word-wizard|scientist|researcher|curious-mind|lab-explorer|inventor|master-builder|code-crafter|design-star|puzzle-master|number-ninja|logic-detective|pattern-finder|gardener|nature-explorer|planet-protector|animal-friend|sketch-artist|color-mixer|rhythm-maker|craft-champion|kitchen-helper|kindness-hero|team-player|helping-hand|first-step|brave-beginner|comeback-kid|finish-line)$/) && newData.hasChildren(['at'])",
+              "at": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now" },
+              "note": { ".validate": "newData.isString() && newData.val().length <= 180" },
+              "$other": { ".validate": false }
+            }
+          },
+          "$other": { ".validate": false }
+        }
+      },
       "catalog": {
         ".read": "auth != null"
       },

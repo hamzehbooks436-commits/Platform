@@ -1,10 +1,11 @@
 import {
-  ref, push, onValue, runTransaction, serverTimestamp
+  ref, push, onValue, runTransaction, serverTimestamp, set
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-database.js";
 import {
   db, creditRef, read, byId, rewardTypes, formatDate, formatCredits, statusText,
   element, action, renderList, notice, listen, start, busy
-} from "./credits-data.js";
+} from "./credits-data.js?v=achievements";
+import { levels, levelTitle, trophies, trophyGroups } from "./credit-achievements.js";
 
 const root = creditRef();
 const empty = {};
@@ -41,6 +42,16 @@ start(async user => {
   const adjust = byId("adjust");
   const orderDialog = byId("order-dialog");
   const orderForm = byId("order-form");
+  const achievementAccount = byId("achievement-account");
+  const levelForm = byId("assign-level");
+  const trophyForm = byId("award-trophy");
+  const clearLevel = byId("clear-level");
+  const achievementStatus = message => { byId("achievement-status").textContent = message; };
+  const awardRecord = note => ({ at: serverTimestamp(), ...(note ? { note } : {}) });
+  const selectedAchievements = () => shop.achievements?.[achievementAccount.value] || empty;
+
+  levelForm.elements.number.replaceChildren(new Option("Choose a level", ""), ...levels.map((_, index) =>
+    new Option(levelTitle(index + 1), String(index + 1))));
 
   function accountName(uid) {
     const profile = users[uid]?.profile;
@@ -51,7 +62,7 @@ start(async user => {
 
   function renderAccounts() {
     const query = byId("account-search").value.trim().toLowerCase();
-    const ids = [...new Set([user.uid, ...Object.keys(users), ...Object.keys(shop.accounts || empty)])];
+    const ids = accountIds();
     const entries = ids.sort((a, b) => accountName(a).localeCompare(accountName(b)))
       .filter(uid => accountName(uid).toLowerCase().includes(query)).map(uid => {
         const label = element("label", null, "check");
@@ -69,6 +80,103 @@ start(async user => {
     renderList("accounts", entries, "No matching accounts.");
     byId("selected").textContent = `${selected.size} selected`;
   }
+
+  function accountIds() {
+    return [...new Set([user.uid, ...Object.keys(users), ...Object.keys(shop.accounts || empty),
+      ...Object.keys(shop.achievements || empty)])];
+  }
+
+  function renderAchievementAccounts() {
+    const uid = achievementAccount.value;
+    const ids = accountIds().sort((a, b) => accountName(a).localeCompare(accountName(b)));
+    achievementAccount.replaceChildren(new Option("Choose an account", ""), ...ids.map(id => new Option(accountName(id), id)));
+    achievementAccount.value = ids.includes(uid) ? uid : "";
+    renderAchievements();
+  }
+
+  function renderAchievements() {
+    const uid = achievementAccount.value;
+    byId("achievement-controls").hidden = !uid;
+    if (!uid) return;
+    const { level, trophies: awarded = empty } = selectedAchievements();
+    byId("assigned-level").textContent = level ? [levelTitle(level.number), formatDate(level.at), level.note].filter(Boolean).join(" · ") :
+      "No level assigned.";
+    clearLevel.hidden = !level;
+
+    const picker = trophyForm.elements.trophy;
+    const selectedTrophy = picker.value;
+    picker.replaceChildren(new Option(trophies.every(trophy => awarded[trophy.id]) ? "All trophies awarded" : "Choose a trophy", ""));
+    for (const group of trophyGroups) {
+      const available = group.trophies.filter(trophy => !awarded[trophy.id]);
+      if (!available.length) continue;
+      const options = element("optgroup");
+      options.label = group.name;
+      options.append(...available.map(trophy => new Option(trophy.name, trophy.id)));
+      picker.append(options);
+    }
+    if ([...picker.options].some(option => option.value === selectedTrophy)) picker.value = selectedTrophy;
+
+    const cards = trophies.filter(trophy => awarded[trophy.id]).map(trophy => {
+      const award = awarded[trophy.id];
+      const card = row(trophy.name, [formatDate(award.at), award.note].filter(Boolean).join(" · "));
+      card.append(action(`Remove ${trophy.name}`, button => {
+        if (!window.confirm(`Remove ${trophy.name} from ${accountName(uid)}?`)) return;
+        return busy(button, () => removeAchievement(uid, `trophies/${trophy.id}`, award, `${trophy.name} removed`), achievementStatus);
+      }));
+      return card;
+    });
+    renderList("awarded-trophies", cards, "This account has no trophies yet.");
+  }
+
+  async function removeAchievement(uid, path, expected, message) {
+    const result = await runTransaction(creditRef(`achievements/${uid}/${path}`), current =>
+      current?.at === expected.at && current.note === expected.note && current.number === expected.number ? null : undefined,
+    { applyLocally: false });
+    if (!result.committed) throw new Error("This award changed. Check its current details and try again.");
+    achievementStatus(`${message} for ${accountName(uid)}.`);
+  }
+
+  achievementAccount.addEventListener("change", () => {
+    levelForm.reset();
+    trophyForm.reset();
+    achievementStatus("");
+    renderAchievements();
+  });
+
+  levelForm.addEventListener("submit", event => {
+    event.preventDefault();
+    void busy(event.submitter, async () => {
+      const uid = achievementAccount.value;
+      const number = Number(levelForm.elements.number.value);
+      if (!uid || !levels[number - 1]) throw new Error("Choose an account and a level.");
+      const note = levelForm.elements.note.value.trim();
+      await set(creditRef(`achievements/${uid}/level`), { number, ...awardRecord(note) });
+      if (uid === achievementAccount.value && note === levelForm.elements.note.value.trim()) levelForm.elements.note.value = "";
+      achievementStatus(`${levelTitle(number)} assigned to ${accountName(uid)}.`);
+    }, achievementStatus);
+  });
+
+  clearLevel.addEventListener("click", () => {
+    const uid = achievementAccount.value;
+    const { level } = selectedAchievements();
+    if (!uid || !level || !window.confirm(`Clear the level for ${accountName(uid)}?`)) return;
+    void busy(clearLevel, () => removeAchievement(uid, "level", level, "Level cleared"), achievementStatus);
+  });
+
+  trophyForm.addEventListener("submit", event => {
+    event.preventDefault();
+    void busy(event.submitter, async () => {
+      const uid = achievementAccount.value;
+      const trophy = trophies.find(item => item.id === trophyForm.elements.trophy.value);
+      if (!uid || !trophy) throw new Error("Choose an account and a trophy.");
+      const note = trophyForm.elements.note.value.trim();
+      const result = await runTransaction(creditRef(`achievements/${uid}/trophies/${trophy.id}`),
+        current => current ? undefined : awardRecord(note), { applyLocally: false });
+      if (!result.committed) throw new Error("This account already has that trophy.");
+      if (uid === achievementAccount.value && note === trophyForm.elements.note.value.trim()) trophyForm.elements.note.value = "";
+      achievementStatus(`${trophy.name} awarded to ${accountName(uid)}.`);
+    }, achievementStatus);
+  });
 
   function row(title, info) {
     const card = element("article", null, "row");
@@ -302,6 +410,7 @@ start(async user => {
     onValue(root, snapshot => {
       shop = snapshot.val() || empty;
       renderAccounts();
+      renderAchievementAccounts();
       renderItems();
       renderOrders();
       renderAdjustments();
@@ -311,6 +420,7 @@ start(async user => {
   listen(ref(db, "users"), value => {
     users = value || empty;
     renderAccounts();
+    renderAchievementAccounts();
     renderOrders();
     renderAdjustments();
   });

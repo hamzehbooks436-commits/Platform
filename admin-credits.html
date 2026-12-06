@@ -4,15 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Manage Credits | Platform</title>
-  <link rel="stylesheet" href="credits.css">
+  <link rel="stylesheet" href="credits.css?v=achievements">
 </head>
 <body>
   <main>
-    <nav><a href="admin.html">Administrator home</a><a href="credits.html">View shop</a></nav>
     <header><h1>Manage Credits</h1></header>
+    <nav class="page-links" aria-label="Platform">
+      <a href="admin.html">Administrator home</a><a href="credits.html">View Credits</a>
+    </nav>
+    <hr>
     <p id="notice" role="status" aria-live="polite"></p>
     <div id="content" hidden>
-      <section>
+      <nav class="page-links" aria-label="On this page">
+        <a href="#account-balances">Account balances</a><a href="#achievements">Achievements</a>
+        <a href="#shop-items">Shop items</a><a href="#purchase-management">Purchases</a>
+      </nav>
+      <section id="account-balances">
         <h2>Account balances</h2>
         <form id="adjust" class="panel">
           <label>Find accounts<input id="account-search" type="search" placeholder="Username or name"></label>
@@ -26,7 +33,37 @@
           <button>Apply to selected accounts</button>
         </form>
       </section>
-      <section>
+      <section id="achievements">
+        <h2>Achievements</h2>
+        <p>Award trophies or assign a level to one account at a time.</p>
+        <label class="account-picker">Account
+          <select id="achievement-account"><option value="">Choose an account</option></select>
+        </label>
+        <p id="achievement-status" role="status"></p>
+        <div id="achievement-controls" hidden>
+          <div class="fields">
+            <form id="assign-level" class="panel">
+              <h3>Level</h3>
+              <p id="assigned-level"></p>
+              <label>Set level<select name="number" required></select></label>
+              <label>Note to the recipient (optional)<input name="note" maxlength="180"></label>
+              <div class="actions">
+                <button type="submit">Set level</button>
+                <button id="clear-level" type="button" hidden>Clear level</button>
+              </div>
+            </form>
+            <form id="award-trophy" class="panel">
+              <h3>Award a trophy</h3>
+              <label>Trophy<select name="trophy" required></select></label>
+              <label>Note to the recipient (optional)<input name="note" maxlength="180"></label>
+              <button type="submit">Award trophy</button>
+            </form>
+          </div>
+          <h3 class="subheading">Awarded trophies</h3>
+          <div id="awarded-trophies" class="rows"></div>
+        </div>
+      </section>
+      <section id="shop-items">
         <h2>Shop items</h2>
         <div id="items" class="rows"></div>
         <h3 id="editor-heading">Add an item</h3>
@@ -58,7 +95,7 @@
           <div class="actions"><button>Save item</button><button id="cancel-edit" type="button" hidden>Cancel edit</button></div>
         </form>
       </section>
-      <section>
+      <section id="purchase-management">
         <h2>Purchases</h2>
         <label class="filter">Status<select id="purchase-filter">
           <option value="all">All purchases</option>
@@ -79,6 +116,6 @@
       </form>
     </dialog>
   </main>
-  <script type="module" src="admin-credits.js"></script>
+  <script type="module" src="admin-credits.js?v=achievements"></script>
 </body>
 </html>

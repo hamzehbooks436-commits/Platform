@@ -5,6 +5,7 @@ import {
   db, creditRef, read, byId, rewardTypes, formatDate, formatCredits, statusText,
   element, action, renderList, notice, listen, start, busy
 } from "./credits-data.js";
+import { creditsToDollars, levels, levelTitle, trophies, trophyGroups } from "./credit-achievements.js";
 
 const empty = {};
 const newest = (left, right) => right.at - left.at;
@@ -23,6 +24,63 @@ start(async user => {
   let processing = false;
   let nextBoundary = Infinity;
   const preferences = ref(db, `users/${user.uid}/preferences`);
+  const converter = byId("convert-credits");
+
+  function renderConversion() {
+    const result = creditsToDollars(converter.valueAsNumber);
+    const emptyInput = !converter.value && !converter.validity.badInput;
+    byId("conversion-result").textContent = result ? `${result} USD` :
+      emptyInput ? "Enter an amount in credits." : "Enter a whole number of credits in range.";
+  }
+
+  converter.addEventListener("input", renderConversion);
+  byId("use-balance").addEventListener("click", () => {
+    converter.value = account.balance || 0;
+    renderConversion();
+  });
+
+  function renderAchievements(achievements) {
+    const awards = achievements?.trophies || empty;
+    const earned = trophies.filter(trophy => awards[trophy.id]);
+    const latest = earned.reduce((current, trophy) =>
+      !current || awards[trophy.id].at > awards[current.id].at ? trophy : current, null);
+    byId("latest-trophy").textContent = latest?.name || "No trophies yet";
+    byId("trophy-count").textContent = `${earned.length} of ${trophies.length} trophies awarded`;
+
+    byId("trophy-groups").replaceChildren(...trophyGroups.map(group => {
+      const box = element("div", null, "trophy-group");
+      const list = element("ul");
+      for (const trophy of group.trophies) {
+        const award = awards[trophy.id];
+        const item = element("li", null, award ? "awarded" : "");
+        const title = element("h4");
+        const icon = element("span", trophy.icon, "trophy-icon");
+        icon.setAttribute("aria-hidden", "true");
+        title.append(icon, trophy.name);
+        item.append(title, element("p", award ? `Awarded ${formatDate(award.at)}` : "Not yet awarded", "muted"));
+        if (award?.note) item.append(element("p", award.note, "award-note"));
+        item.append(element("p", trophy.idea));
+        list.append(item);
+      }
+      box.append(element("h3", group.name), list);
+      return box;
+    }));
+
+    const level = achievements?.level;
+    const number = level?.number;
+    const current = levels[number - 1] ? number : 0;
+    byId("current-level").textContent = current ? levelTitle(current) : "No level assigned";
+    byId("level-status").textContent = current ?
+      `${levelTitle(current)} · Assigned ${formatDate(level.at)}` : "An admin can assign your level.";
+    byId("level-note").textContent = level?.note || "";
+    byId("level-note").hidden = !level?.note;
+    byId("level-list").replaceChildren(...levels.map((title, index) => {
+      const active = current === index + 1;
+      const item = element("li", active ? `${title} (current)` : title);
+      if (active) item.setAttribute("aria-current", "step");
+      return item;
+    }));
+  }
 
   function clock() {
     return Date.now() + offset;
@@ -161,10 +219,12 @@ start(async user => {
   listen(creditRef(accountPath), value => {
     account = value || empty;
     byId("balance").textContent = formatCredits(account.balance);
+    byId("use-balance").disabled = false;
     renderShop();
     renderRewards();
     renderHistory();
   });
+  listen(creditRef(`achievements/${user.uid}`), renderAchievements);
   listen(creditRef("catalog"), value => {
     catalog = value || empty;
     renderShop();
