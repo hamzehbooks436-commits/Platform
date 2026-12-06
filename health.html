@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Health records | Platform</title>
+  <link rel="stylesheet" href="health.css?v=1">
+</head>
+<body>
+  <main>
+    <header><h1 id="page-title">Health records</h1></header>
+    <nav aria-label="Platform">
+      <a id="back" href="home.html">Back to home</a>
+      <a id="other-view" href="health.html?manage=1" hidden>Manage health records</a>
+    </nav>
+    <p id="notice" role="status">Loading health records…</p>
+    <section id="account-section" hidden>
+      <label for="account">Account</label>
+      <select id="account"></select>
+    </section>
+    <div id="file" hidden>
+      <p id="privacy">Your records are visible to you and Platform admins.</p>
+      <section id="editor" aria-labelledby="editor-title" hidden>
+        <h2 id="editor-title">Monthly entry</h2>
+        <p id="entry-help">Enter the measurements this person has agreed to share. Leave any measurement blank to skip it.</p>
+        <form id="entry-form" aria-describedby="entry-help">
+          <fieldset id="entry-fields">
+            <label for="month">Month</label>
+            <input id="month" type="month" name="month" placeholder="YYYY-MM" min="1000-01" required>
+            <p id="entry-mode"></p>
+            <div id="measurements" class="measurements"></div>
+            <div class="actions">
+              <button id="save-entry" type="submit">Save entry</button>
+              <button id="reset-entry" type="button">Reset form</button>
+            </div>
+          </fieldset>
+          <p id="entry-status" role="status"></p>
+        </form>
+      </section>
+      <section aria-labelledby="progress">
+        <h2 id="progress">Monthly progress</h2>
+        <label for="metric">Measurement</label>
+        <select id="metric" class="metric"></select>
+        <p id="graph-status" role="status"></p>
+        <canvas id="graph" role="img" hidden></canvas>
+      </section>
+      <section aria-labelledby="history-title">
+        <h2 id="history-title">Record history</h2>
+        <div id="history"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="health.js?v=1"></script>
+</body>
+</html>

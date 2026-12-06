@@ -2,6 +2,65 @@
   "rules": {
     ".read": "auth != null && root.child('admins').child(auth.uid).val() == true",
     ".write": "auth != null && root.child('admins').child(auth.uid).val() == true",
+    "healthRecords": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        "$month": {
+          ".validate": "$month.matches(/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/) && root.child('users').child($uid).exists() && newData.hasChildren(['metrics', 'revision', 'updatedAt']) && newData.child('revision').isNumber() && newData.child('revision').val() == (data.exists() ? data.child('revision').val() + 1 : 1) && newData.child('updatedAt').val() == now",
+          "metrics": {
+            ".validate": "newData.hasChildren()",
+            "weight": {
+              ".validate": "newData.isNumber() && newData.val() >= 0.1 && newData.val() <= 1000"
+            },
+            "height": {
+              ".validate": "newData.isNumber() && newData.val() >= 0.1 && newData.val() <= 300"
+            },
+            "sleepHours": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 24"
+            },
+            "sleepQuality": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5 && newData.val() % 1 == 0"
+            },
+            "energy": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5 && newData.val() % 1 == 0"
+            },
+            "mood": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5 && newData.val() % 1 == 0"
+            },
+            "stress": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5 && newData.val() % 1 == 0"
+            },
+            "focus": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5 && newData.val() % 1 == 0"
+            },
+            "restingPulse": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 300 && newData.val() % 1 == 0"
+            },
+            "activeMinutes": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1440 && newData.val() % 1 == 0"
+            },
+            "outdoorMinutes": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1440 && newData.val() % 1 == 0"
+            },
+            "waterCups": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "revision": {
+            ".validate": "newData.isNumber()"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "users": {
       "$uid": {
         ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).val() == true)",
