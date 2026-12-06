@@ -5,7 +5,7 @@ import {
   db, creditRef, read, byId, rewardTypes, formatDate, formatCredits, statusText,
   element, action, renderList, notice, listen, start, busy
 } from "./credits-data.js";
-import { creditsToDollars, levels, levelTitle, trophies, trophyGroups } from "./credit-achievements.js";
+import { creditsToDollars, levels, levelTitle, trophies } from "./credit-achievements.js";
 
 const empty = {};
 const newest = (left, right) => right.at - left.at;
@@ -45,41 +45,8 @@ start(async user => {
     const latest = earned.reduce((current, trophy) =>
       !current || awards[trophy.id].at > awards[current.id].at ? trophy : current, null);
     byId("latest-trophy").textContent = latest?.name || "No trophies yet";
-    byId("trophy-count").textContent = `${earned.length} of ${trophies.length} trophies awarded`;
-
-    byId("trophy-groups").replaceChildren(...trophyGroups.map(group => {
-      const box = element("div", null, "trophy-group");
-      const list = element("ul");
-      for (const trophy of group.trophies) {
-        const award = awards[trophy.id];
-        const item = element("li", null, award ? "awarded" : "");
-        const title = element("h4");
-        const icon = element("span", trophy.icon, "trophy-icon");
-        icon.setAttribute("aria-hidden", "true");
-        title.append(icon, trophy.name);
-        item.append(title, element("p", award ? `Awarded ${formatDate(award.at)}` : "Not yet awarded", "muted"));
-        if (award?.note) item.append(element("p", award.note, "award-note"));
-        item.append(element("p", trophy.idea));
-        list.append(item);
-      }
-      box.append(element("h3", group.name), list);
-      return box;
-    }));
-
-    const level = achievements?.level;
-    const number = level?.number;
-    const current = levels[number - 1] ? number : 0;
-    byId("current-level").textContent = current ? levelTitle(current) : "No level assigned";
-    byId("level-status").textContent = current ?
-      `${levelTitle(current)} · Assigned ${formatDate(level.at)}` : "An admin can assign your level.";
-    byId("level-note").textContent = level?.note || "";
-    byId("level-note").hidden = !level?.note;
-    byId("level-list").replaceChildren(...levels.map((title, index) => {
-      const active = current === index + 1;
-      const item = element("li", active ? `${title} (current)` : title);
-      if (active) item.setAttribute("aria-current", "step");
-      return item;
-    }));
+    const number = achievements?.level?.number;
+    byId("current-level").textContent = levels[number - 1] ? levelTitle(number) : "No level assigned";
   }
 
   function clock() {

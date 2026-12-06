@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Credits | Platform</title>
-  <link rel="stylesheet" href="credits.css?v=achievements">
+  <link rel="stylesheet" href="credits.css?v=achievement-pages">
 </head>
 <body>
   <main>
@@ -17,13 +17,13 @@
     <div id="content" hidden>
       <dl class="summary">
         <div><dt>Available balance</dt><dd id="balance">Loading…</dd></div>
-        <div><dt>Current level</dt><dd id="current-level">Loading…</dd></div>
-        <div><dt>Latest trophy</dt><dd id="latest-trophy">Loading…</dd></div>
+        <div><dt>Current level</dt><dd><a href="levels.html" id="current-level">Loading…</a></dd></div>
+        <div><dt>Latest trophy</dt><dd><a href="trophies.html" id="latest-trophy">Loading…</a></dd></div>
       </dl>
-      <nav class="page-links" aria-label="On this page">
+      <nav class="page-links" aria-label="Credits sections">
         <a href="#converter">Calculator</a>
-        <a href="#trophy-cabinet">Trophy cabinet</a>
-        <a href="#level-ladder">Levels</a>
+        <a href="trophies.html">Trophy cabinet</a>
+        <a href="levels.html">Levels</a>
         <a href="#shop-section">Shop</a>
         <a href="#rewards-section">My rewards</a>
         <a href="#activity-section">History</a>
@@ -37,18 +37,6 @@
           <output id="conversion-result" for="convert-credits" aria-live="polite">Enter an amount in credits.</output>
         </div>
       </section>
-      <section id="trophy-cabinet">
-        <h2>Trophy cabinet</h2>
-        <p>Admins award trophies for your achievements. Pick an activity idea if you want something new to try.</p>
-        <p id="trophy-count" class="muted"></p>
-        <div id="trophy-groups" class="trophy-groups"></div>
-      </section>
-      <section id="level-ladder">
-        <h2>Levels</h2>
-        <p id="level-status">An admin can assign your level.</p>
-        <p id="level-note" hidden></p>
-        <ol id="level-list" class="level-list"></ol>
-      </section>
       <section id="shop-section"><h2>Shop</h2><div id="shop" class="cards"></div></section>
       <section id="rewards-section"><h2>My rewards</h2><div id="rewards" class="cards"></div></section>
       <section id="activity-section"><h2>Purchase history</h2><div id="purchases" class="rows"></div></section>
@@ -61,6 +49,6 @@
       <form method="dialog"><button>Close</button></form>
     </dialog>
   </main>
-  <script type="module" src="credits.js?v=achievements"></script>
+  <script type="module" src="credits.js?v=achievement-pages"></script>
 </body>
 </html>
